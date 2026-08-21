@@ -31,119 +31,105 @@ const blanks = [
   { parts: ["Roma e Firenze sono città molto ", ", ma in estate sono anche molto ", " e ", "."], labels: ["bello", "caldo", "affollato"], answers: ["belle", "calde", "affollate"], tip: "这里的三个形容词都描述两座 città：阴性复数。" }
 ];
 
-let selected = Array(8).fill(null);
-let correctionValues = Array(8).fill("");
-let correctionsChecked = false;
+const app = document.querySelector("#practice-app");
+let parte = 0;
+let item = 0;
+let selected = Array(choices.length).fill(null);
+let correctionValues = Array(corrections.length).fill("");
+let correctionChecked = Array(corrections.length).fill(false);
 let blankValues = blanks.map((question) => question.answers.map(() => ""));
-let blanksChecked = false;
+let blankChecked = Array(blanks.length).fill(false);
 
 const normalize = (value) => value.trim().toLocaleLowerCase("it").replace(/[’‘`]/g, "'").replace(/\s+/g, " ").replace(/\s+([,.!?])/g, "$1");
-const number = (index) => String(index + 1).padStart(2, "0");
+const escapeValue = (value) => value.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
 const mark = (ok) => `<span aria-hidden="true" class="mark ${ok ? "right" : "wrong"}">${ok ? "✓" : "×"}</span>`;
 
-function renderChoices() {
-  document.querySelector("#choice-grid").innerHTML = choices.map((question, index) => {
-    const options = question.options.map((option, optionIndex) => {
-      const isSelected = selected[index] === optionIndex;
-      const isCorrect = optionIndex === question.answer;
-      const show = selected[index] !== null && (isSelected || isCorrect);
-      const classes = ["option", isSelected && "selected", show && isCorrect && "correct", show && isSelected && !isCorrect && "incorrect"].filter(Boolean).join(" ");
-      return `<label class="${classes}"><input type="radio" name="q-${index}" value="${optionIndex}" ${isSelected ? "checked" : ""}><span class="letter">${String.fromCharCode(65 + optionIndex)}</span><span>${option}</span>${show ? mark(isCorrect) : ""}</label>`;
-    }).join("");
-    const feedback = selected[index] === null ? "" : `<p class="feedback ${selected[index] === question.answer ? "good" : "try"}">${question.tip}</p>`;
-    return `<article class="question-card choice-card"><div class="q-meta"><strong>${number(index)}</strong><span>${question.prompt}</span></div><fieldset><legend class="sr-only">第 ${index + 1} 题</legend>${options}</fieldset>${feedback}</article>`;
+function frame(title, subtitle, body, action = "") {
+  return `<div class="practice-page">
+    <header class="practice-top"><div class="brand"><span>A1</span> ITALIANO</div><div class="parte-progress">Parte ${parte + 1} di 3</div></header>
+    <section class="practice-heading"><p>AGGETTIVI IN ACCORDO</p><h1>${title}</h1><span>${subtitle}</span></section>
+    <section class="single-task">${body}</section>
+    <div class="task-actions">${action}</div>
+  </div>`;
+}
+
+function nextAction(isCorrect, isLast) {
+  if (!isCorrect) return "";
+  return `<button class="flow-button" id="next-step">${isLast ? "Continua" : "Prossima"} <span>→</span></button>`;
+}
+
+function renderChoice() {
+  const question = choices[item];
+  const current = selected[item];
+  const correct = current === question.answer;
+  const options = question.options.map((option, optionIndex) => {
+    const chosen = current === optionIndex;
+    const answer = optionIndex === question.answer;
+    const reveal = current !== null && (chosen || answer);
+    const classes = ["option", chosen && "selected", reveal && answer && "correct", reveal && chosen && !answer && "incorrect"].filter(Boolean).join(" ");
+    return `<label class="${classes}"><input type="radio" name="choice" value="${optionIndex}" ${chosen ? "checked" : ""}><span class="letter">${String.fromCharCode(65 + optionIndex)}</span><span>${option}</span>${reveal ? mark(answer) : ""}</label>`;
   }).join("");
-  document.querySelectorAll("#choice-grid input").forEach((input) => input.addEventListener("change", (event) => {
-    const target = event.currentTarget;
-    selected[Number(target.name.slice(2))] = Number(target.value);
-    renderChoices();
-    updateStatus();
-  }));
+  const feedback = current === null ? "" : `<p class="feedback ${correct ? "good" : "try"}">${question.tip}</p>`;
+  app.innerHTML = frame("Scegli la frase corretta.", "选择正确的句子。", `<div class="focus-card"><p class="task-context">${question.prompt}</p><fieldset><legend class="sr-only">选择正确句子</legend>${options}</fieldset>${feedback}</div>`, nextAction(correct, item === choices.length - 1));
+  app.querySelectorAll('input[name="choice"]').forEach((input) => input.addEventListener("change", (event) => { selected[item] = Number(event.currentTarget.value); render(); }));
+  bindNext();
 }
 
-function renderCorrections() {
-  document.querySelector("#writing-list").innerHTML = corrections.map((question, index) => {
-    const ok = normalize(correctionValues[index]) === normalize(question.answer);
-    const status = correctionsChecked ? ok ? "passed" : "needs-work" : "";
-    const feedback = !correctionsChecked ? "" : `<p class="feedback ${ok ? "good" : "try"}">${mark(ok)} ${ok ? "Benissimo!" : question.tip}${ok ? "" : `<span class="answer-line">答案：${question.answer}</span>`}</p>`;
-    return `<article class="writing-card ${status}"><span class="big-num">${number(index)}</span><div class="writing-content"><p class="wrong-sentence">${question.wrong}</p><label><span class="sr-only">第 ${index + 1} 题的完整正确句子</span><input data-index="${index}" value="${correctionValues[index].replace(/&/g, "&amp;").replace(/"/g, "&quot;")}" placeholder="Scrivi qui la frase completa…" spellcheck="false" autocomplete="off"></label>${feedback}</div></article>`;
-  }).join("");
-  document.querySelectorAll("#writing-list input").forEach((input) => input.addEventListener("input", (event) => {
-    correctionValues[Number(event.currentTarget.dataset.index)] = event.currentTarget.value;
-    if (correctionsChecked) {
-      correctionsChecked = false;
-      document.querySelectorAll("#writing-list .writing-card").forEach((card) => card.classList.remove("passed", "needs-work"));
-      document.querySelectorAll("#writing-list .feedback").forEach((feedback) => feedback.remove());
-      updateStatus();
-    }
-  }));
+function renderCorrection() {
+  const question = corrections[item];
+  const correct = normalize(correctionValues[item]) === normalize(question.answer);
+  const checked = correctionChecked[item];
+  const feedback = !checked ? "" : `<p class="feedback ${correct ? "good" : "try"}">${mark(correct)} ${correct ? "Benissimo!" : question.tip}${correct ? "" : `<span class="answer-line">答案：${question.answer}</span>`}</p>`;
+  const body = `<div class="focus-card ${checked ? correct ? "passed" : "needs-work" : ""}"><p class="wrong-sentence">${question.wrong}</p><label><span class="sr-only">写出完整的正确句子</span><input class="sentence-input" id="correction-input" value="${escapeValue(correctionValues[item])}" placeholder="Scrivi qui la frase completa…" spellcheck="false" autocomplete="off"></label>${feedback}</div>`;
+  const action = checked && correct ? nextAction(true, item === corrections.length - 1) : `<button class="flow-button" id="check-answer">Controlla <span>✓</span></button>`;
+  app.innerHTML = frame("Correggi la frase.", "写出完整的正确句子。", body, action);
+  app.querySelector("#correction-input").addEventListener("input", (event) => { correctionValues[item] = event.currentTarget.value; correctionChecked[item] = false; });
+  app.querySelector("#check-answer")?.addEventListener("click", () => { correctionChecked[item] = true; render(); });
+  bindNext();
 }
 
-function renderBlanks() {
-  document.querySelector("#blank-list").innerHTML = blanks.map((question, questionIndex) => {
-    const allOk = question.answers.every((answer, blankIndex) => normalize(blankValues[questionIndex][blankIndex]) === normalize(answer));
-    const status = blanksChecked ? allOk ? "passed" : "needs-work" : "";
-    const fragments = question.labels.map((label, blankIndex) => {
-      const ok = normalize(blankValues[questionIndex][blankIndex]) === normalize(question.answers[blankIndex]);
-      const inputStatus = blanksChecked ? ok ? "correct-input" : "wrong-input" : "";
-      const value = blankValues[questionIndex][blankIndex].replace(/&/g, "&amp;").replace(/"/g, "&quot;");
-      return `<span class="fragment">${question.parts[blankIndex]}<label class="inline-blank ${inputStatus}"><small>(${label})</small><input data-question="${questionIndex}" data-blank="${blankIndex}" aria-label="第 ${questionIndex + 1} 题，${label} 的正确形式" value="${value}" spellcheck="false" autocomplete="off"></label></span>`;
-    }).join("");
-    const feedback = !blanksChecked ? "" : `<p class="feedback ${allOk ? "good" : "try"}">${mark(allOk)} ${allOk ? "Tutto giusto!" : question.tip}${allOk ? "" : `<span class="answer-line">答案：${question.answers.join(" / ")}</span>`}</p>`;
-    return `<article class="blank-card ${status}"><span class="big-num">${number(questionIndex)}</span><div class="sentence-flow">${fragments}${question.parts[question.parts.length - 1]}${feedback}</div></article>`;
-  }).join("");
-  document.querySelectorAll("#blank-list input").forEach((input) => input.addEventListener("input", (event) => {
-    const target = event.currentTarget;
-    blankValues[Number(target.dataset.question)][Number(target.dataset.blank)] = target.value;
-    if (blanksChecked) {
-      blanksChecked = false;
-      document.querySelectorAll("#blank-list .blank-card").forEach((card) => card.classList.remove("passed", "needs-work"));
-      document.querySelectorAll("#blank-list .inline-blank").forEach((blank) => blank.classList.remove("correct-input", "wrong-input"));
-      document.querySelectorAll("#blank-list .feedback").forEach((feedback) => feedback.remove());
-      updateStatus();
-    }
-  }));
+function renderBlank() {
+  const question = blanks[item];
+  const correct = question.answers.every((answer, index) => normalize(blankValues[item][index]) === normalize(answer));
+  const checked = blankChecked[item];
+  const sentence = question.labels.map((label, index) => {
+    const fieldCorrect = normalize(blankValues[item][index]) === normalize(question.answers[index]);
+    const status = checked ? fieldCorrect ? "correct-input" : "wrong-input" : "";
+    return `<span class="fragment">${question.parts[index]}<label class="inline-blank ${status}"><small>(${label})</small><input data-blank="${index}" aria-label="${label} 的正确形式" value="${escapeValue(blankValues[item][index])}" spellcheck="false" autocomplete="off"></label></span>`;
+  }).join("") + question.parts[question.parts.length - 1];
+  const feedback = !checked ? "" : `<p class="feedback ${correct ? "good" : "try"}">${mark(correct)} ${correct ? "Tutto giusto!" : question.tip}${correct ? "" : `<span class="answer-line">答案：${question.answers.join(" / ")}</span>`}</p>`;
+  const body = `<div class="focus-card ${checked ? correct ? "passed" : "needs-work" : ""}"><div class="sentence-flow">${sentence}</div>${feedback}</div>`;
+  const action = checked && correct ? nextAction(true, item === blanks.length - 1) : `<button class="flow-button" id="check-answer">Controlla <span>✓</span></button>`;
+  app.innerHTML = frame("Completa la frase.", "把形容词变成正确的形式。", body, action);
+  app.querySelectorAll("[data-blank]").forEach((input) => input.addEventListener("input", (event) => { blankValues[item][Number(event.currentTarget.dataset.blank)] = event.currentTarget.value; blankChecked[item] = false; }));
+  app.querySelector("#check-answer")?.addEventListener("click", () => { blankChecked[item] = true; render(); });
+  bindNext();
 }
 
-function updateStatus() {
-  const choiceCorrect = selected.filter((value, index) => value === choices[index].answer).length;
-  const correctionCorrect = corrections.filter((question, index) => normalize(correctionValues[index]) === normalize(question.answer)).length;
-  const blankCorrect = blanks.filter((question, index) => question.answers.every((answer, blankIndex) => normalize(blankValues[index][blankIndex]) === normalize(answer))).length;
-  const answered = selected.filter((value) => value !== null).length + (correctionsChecked ? 8 : 0) + (blanksChecked ? 8 : 0);
-  const totalCorrect = choiceCorrect + (correctionsChecked ? correctionCorrect : 0) + (blanksChecked ? blankCorrect : 0);
-  const allChecked = answered === 24;
-  const progress = Math.round(answered / 24 * 100);
-  document.querySelector("#score").innerHTML = `${totalCorrect}<small>/24 corrette</small>`;
-  document.querySelector("#progress-bar").style.width = `${progress}%`;
-  document.querySelector("#progress-percent").textContent = `${progress}%`;
-  document.querySelector("#result-score").textContent = allChecked ? `${totalCorrect} / 24` : "Ci sei quasi.";
-  document.querySelector("#result-message").textContent = !allChecked ? "完成练习，看看形容词是否与名词“步调一致”。" : totalCorrect === 24 ? "Perfetto! 每个形容词都找到了正确的位置。" : totalCorrect >= 19 ? "Molto bene! 再看看带提示的题目，就很接近满分了。" : "Buon lavoro! 根据提示修改答案，再检查一次。";
+function bindNext() {
+  app.querySelector("#next-step")?.addEventListener("click", () => {
+    const length = parte === 0 ? choices.length : parte === 1 ? corrections.length : blanks.length;
+    if (item < length - 1) item += 1;
+    else { parte += 1; item = 0; }
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    render();
+  });
 }
 
-document.querySelector("#check-corrections").addEventListener("click", () => { correctionsChecked = true; renderCorrections(); updateStatus(); });
-document.querySelector("#check-blanks").addEventListener("click", () => { blanksChecked = true; renderBlanks(); updateStatus(); });
-document.querySelector("#check-all").addEventListener("click", () => {
-  correctionsChecked = true;
-  blanksChecked = true;
-  renderCorrections();
-  renderBlanks();
-  updateStatus();
-  document.querySelector("#results").scrollIntoView({ behavior: "smooth" });
-});
-document.querySelector("#reset").addEventListener("click", () => {
-  selected = Array(8).fill(null);
-  correctionValues = Array(8).fill("");
-  correctionsChecked = false;
-  blankValues = blanks.map((question) => question.answers.map(() => ""));
-  blanksChecked = false;
-  renderChoices();
-  renderCorrections();
-  renderBlanks();
-  updateStatus();
-  window.scrollTo({ top: 0, behavior: "smooth" });
-});
+function renderResult() {
+  app.innerHTML = `<div class="practice-page result-page"><header class="practice-top"><div class="brand"><span>A1</span> ITALIANO</div><div class="parte-progress">Completato</div></header><section class="completion-card"><span class="completion-mark">✓</span><p>OTTIMO LAVORO</p><h1>Bravissimo!</h1><p class="completion-copy">你已经完成了三个部分。形容词与名词都配合正确。</p><button class="flow-button light" id="restart">Ricomincia</button></section></div>`;
+  app.querySelector("#restart").addEventListener("click", reset);
+}
 
-renderChoices();
-renderCorrections();
-renderBlanks();
-updateStatus();
+function reset() {
+  parte = 0; item = 0; selected = Array(choices.length).fill(null); correctionValues = Array(corrections.length).fill(""); correctionChecked = Array(corrections.length).fill(false); blankValues = blanks.map((question) => question.answers.map(() => "")); blankChecked = Array(blanks.length).fill(false); window.scrollTo({ top: 0, behavior: "smooth" }); render();
+}
+
+function render() {
+  if (parte === 0) renderChoice();
+  else if (parte === 1) renderCorrection();
+  else if (parte === 2) renderBlank();
+  else renderResult();
+}
+
+render();

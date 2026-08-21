@@ -7,3 +7,33 @@
 .inline-blank{position:static;align-items:center;gap:6px;min-width:0;white-space:nowrap}
 .inline-blank small{position:static;flex:0 0 auto;font-size:12px;white-space:nowrap}
 @media(max-width:520px){.inline-blank{width:auto;min-width:0}.inline-blank input{width:100px;min-width:100px}}
+
+/* Focused, one-task-at-a-time exercise flow. */
+.practice-shell{min-height:100dvh;background:var(--paper)}
+.practice-page{width:min(820px,100%);min-height:100dvh;margin:0 auto;padding:0 28px 40px;display:flex;flex-direction:column}
+.practice-top{min-height:88px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--ink)}
+.parte-progress{font:800 12px Arial,sans-serif;letter-spacing:.08em;text-transform:uppercase}
+.practice-heading{padding:56px 0 38px}
+.practice-heading>p{margin:0 0 10px;color:var(--red);font:900 10px Arial,sans-serif;letter-spacing:.18em}
+.practice-heading h1{margin:0;font:700 clamp(36px,6vw,58px)/1.02 Georgia,serif;letter-spacing:-.04em}
+.practice-heading>span{display:block;margin-top:12px;color:#635f57;font-size:14px}
+.single-task{flex:1;display:flex;align-items:flex-start}
+.focus-card{width:100%;padding:30px;background:rgba(255,253,247,.72);border:1px solid var(--ink);box-shadow:8px 9px 0 rgba(102,119,58,.18)}
+.focus-card.passed{border-left:5px solid var(--green)}
+.focus-card.needs-work{border-left:5px solid var(--red)}
+.task-context{margin:0 0 18px;padding-bottom:16px;border-bottom:1px dashed var(--line);color:#777166;font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase}
+.focus-card .sentence-input{width:100%;border:0;border-bottom:1.5px solid var(--ink);background:transparent;padding:14px 2px;outline:none;font-size:17px}
+.focus-card .sentence-input:focus{border-color:var(--red)}
+.task-actions{min-height:92px;padding-top:28px;display:flex;justify-content:flex-end;align-items:flex-start}
+.flow-button{min-width:220px;min-height:54px;padding:14px 20px;display:flex;align-items:center;justify-content:space-between;gap:30px;color:var(--white);background:var(--ink);border:1px solid var(--ink);font-size:13px;font-weight:800;letter-spacing:.06em}
+.flow-button:hover{background:var(--red);border-color:var(--red)}
+.flow-button span{font-size:20px}
+.result-page{width:100%;max-width:none;padding-inline:max(28px,calc((100vw - 820px)/2));color:var(--white);background:var(--green)}
+.result-page .practice-top{border-color:rgba(255,255,255,.55)}
+.completion-card{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:70px 0 110px;text-align:center}
+.completion-mark{display:grid;place-items:center;width:74px;height:74px;margin-bottom:28px;border-radius:50%;color:var(--green);background:var(--white);font-size:38px;font-weight:900}
+.completion-card>p:first-of-type{margin:0;color:#f0c458;font-size:10px;font-weight:900;letter-spacing:.18em}
+.completion-card h1{margin:10px 0;font:italic clamp(60px,10vw,96px)/1 Georgia,serif}
+.completion-copy{max-width:420px;margin:0 0 34px;line-height:1.7}
+.flow-button.light{justify-content:center;color:var(--ink);background:var(--white);border-color:var(--white)}
+@media(max-width:520px){.practice-page{padding:0 18px 24px}.practice-top{min-height:70px}.practice-heading{padding:34px 0 26px}.practice-heading h1{font-size:36px}.single-task{display:block}.focus-card{padding:20px 15px;box-shadow:5px 6px 0 rgba(102,119,58,.18)}.task-actions{min-height:82px;padding-top:22px}.flow-button{width:100%;min-width:0}.result-page{padding-inline:18px}.completion-card{padding:50px 0 80px}.sentence-flow{line-height:2.9}}
